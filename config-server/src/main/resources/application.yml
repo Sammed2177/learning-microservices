@@ -1,0 +1,66 @@
+server:
+  port: 8071
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*" # either we can expose all the endpoints to the microservices
+#      or only those you intend to expose like bellow
+#          - "refresh"
+#          - "beans"
+#          - "health"
+#          - "monitor"
+
+# this key is being used for the encryption and decryption of the keys that has been stored inside the git
+# spring cloud will use the same encryption key to decrypt the encrypted keys into normal texts
+encrypt:
+  key: ${CONFIG_ENCRYPT_KEY}
+
+spring:
+  application:
+    name: "config-server"
+
+# bellow are the rabbitmq configuration which is going to serve as the message broker inside our application
+# with help of which we can publish a message to the services which are connected in the same port with help of rabbitmq
+  rabbitmq:
+    host: "localhost"
+    port: 5781
+    username: "guest"
+    password: "guest"
+
+  profiles:
+    # the active = native to be used when we are reading the configuration files from the classpath or local-file system
+    # active: "native"
+
+    # when we want to store the configurations inside a git repo then we can active property
+    active: git
+
+  cloud:
+    config:
+      server:
+        git:
+          # this contains the repo details
+          uri: "https://github.com/Sammed2177/microservice-config.git"
+          # this will contain the branch name
+          default-label: "main"
+          # this contains the max time be connected to the github repo
+          timeout: 5
+          # this will clone the repo at the start up of the application
+          # if false then it will try to clone the git repo on very 1st request
+          clone-on-start: "true"
+          # if is there any local changes available inside the local repo then it will get overridden by the remote once
+          # this will make sure that the properties/configurations will be fetched using the remote repo only
+          force-pull: "true"
+
+          ## above properties are enough if the repository is public
+          ## if the repository being used is private then we have to provide the additional configurations bellow
+
+
+
+          # this is being used when we are storing the configurations inside the resource folder only
+          # search-location: "classpath:/config"
+
+          # this is being used when the files are being stored inside some other location
+          # search-locations: "file:///C://Users//priya//OneDrive//Documents//microservices//config"
+

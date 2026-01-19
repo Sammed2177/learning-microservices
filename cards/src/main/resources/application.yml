@@ -1,0 +1,34 @@
+server:
+  port: 9000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include:
+          - "refresh"
+          - "beans"
+          - "health"
+          - "busrefresh" # this endpoint is useful when you don't want to refresh the configuration in each microservices
+          # busrefresh will automatically refresh all the changes for the port's which are connected through one port using *rabbitmq*
+
+spring:
+
+  application:
+    name: "cards"
+
+  profiles:
+    active:
+      "qa"
+
+  config:
+    import: "configserver:http://localhost:8071/"
+
+  h2:
+    console:
+      enabled: true
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: update
+    show-sql: true
