@@ -1,0 +1,59 @@
+services:
+
+  # -------------------------------
+  # This is a base service template only for NETWORK
+  # Any service that extends this will automatically
+  # join the "eazybank" Docker network
+  # -------------------------------
+  network-deploy-service:
+    networks:
+      - eazybank   # Put this service inside eazybank network
+
+
+  # -------------------------------
+  # This is a base template for ALL microservices
+  # It includes:
+  # - Network
+  # - Memory limit
+  # - RabbitMQ host config
+  # -------------------------------
+  microservice-base-config:
+
+    # This means:
+    # "First apply network-deploy-service config, then add below things"
+    extends:
+      service: network-deploy-service
+
+    # Limit memory usage for safety
+    deploy:
+      resources:
+        limits:
+          memory: 700m   # Max 700 MB RAM per container
+
+    # Environment variables for Spring Boot apps
+    environment:
+      # This tells Spring Boot:
+      # "RabbitMQ is available at host name: rabbit"
+      # (rabbit is the container name of RabbitMQ)
+      SPRING_RABBITMQ_HOST: "rabbit"
+
+
+  # -------------------------------
+  # This is a base template for services
+  # which should talk to CONFIG SERVER
+  # (accounts, loans, cards, etc.)
+  # -------------------------------
+  microservice-configserver-config:
+
+    # This means:
+    # "First apply microservice-base-config, then add below things"
+    extends:
+      service: microservice-base-config
+
+    environment:
+      # Tell Spring Boot to use "default" profile
+      SPRING_PROFILES_ACTIVE: default
+
+      # Tell Spring Boot:
+      # "Load configuration from Config Server running at this URL"
+      SPRING_CONFIG_IMPORT: configserver:http://configserver:8071/

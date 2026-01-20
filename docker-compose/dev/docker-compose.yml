@@ -1,0 +1,156 @@
+services:
+
+  # -------------------------------
+  # RABBITMQ (Message Broker)
+  # -------------------------------
+  rabbit:
+
+    # Docker image for RabbitMQ with management UI
+    image: rabbitmq:4-management
+
+    # Hostname inside Docker network
+    hostname: rabbitmq
+
+    # Port mapping:
+    # 5672  -> used by applications
+    # 15672 -> used by browser UI
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+    # Health check to make sure RabbitMQ is really ready
+    healthcheck:
+      test: rabbitmq-diagnostics check_port_connectivity
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+    # Use shared network config from common-config.yml
+    extends:
+      file: common-config.yml
+      service: network-deploy-service
+
+
+  # -------------------------------
+  # CONFIG SERVER
+  # -------------------------------
+  configserver:
+
+    # Docker image for config server
+    image: "sammed2177/configserver:s6"
+
+    # Name of the container
+    container_name: configserver-ms
+
+    # Port mapping:
+    # 8071 on your PC -> 8071 inside container
+    ports:
+      - "8071:8071"
+
+    # This means:
+    # "Start config server ONLY AFTER rabbit is healthy"
+    depends_on:
+      rabbit:
+        condition: service_healthy
+
+    # Health check for config server
+    # It checks /actuator/health/readiness endpoint
+    healthcheck:
+      test: "curl --fail --silent localhost:8071/actuator/health/readiness | grep UP || exit 1"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+    # Use base microservice config (network, memory, rabbit host)
+    extends:
+      file: common-config.yml
+      service: microservice-base-config
+
+
+  # -------------------------------
+  # ACCOUNTS MICROSERVICE
+  # -------------------------------
+  accounts:
+
+    image: "sammed2177/accounts:s6"
+    container_name: accounts-ms
+
+    # Port mapping
+    ports:
+      - "8080:8080"
+
+    # Start ONLY AFTER config server is healthy
+    depends_on:
+      configserver:
+        condition: service_healthy
+
+    environment:
+      # This tells Spring Boot:
+      # "My service name is accounts"
+      # So config server will load: accounts.yml / accounts-default.yml
+      SPRING_APPLICATION_NAME: "accounts"
+
+    # Use configserver base template
+    extends:
+      file: common-config.yml
+      service: microservice-configserver-config
+
+
+  # -------------------------------
+  # LOANS MICROSERVICE
+  # -------------------------------
+  loans:
+
+    image: "sammed2177/loans:s6"
+    container_name: loans-ms
+
+    ports:
+      - "8090:8090"
+
+    depends_on:
+      configserver:
+        condition: service_healthy
+
+    environment:
+      SPRING_APPLICATION_NAME: "loans"
+
+    extends:
+      file: common-config.yml
+      service: microservice-configserver-config
+
+
+  # -------------------------------
+  # CARDS MICROSERVICE
+  # -------------------------------
+  cards:
+
+    image: "sammed2177/cards:s6"
+    container_name: cards-ms
+
+    ports:
+      - "9000:9000"
+
+    depends_on:
+      configserver:
+        condition: service_healthy
+
+    environment:
+      SPRING_APPLICATION_NAME: "cards"
+
+    extends:
+      file: common-config.yml
+      service: microservice-configserver-config
+
+
+# -------------------------------
+# DOCKER NETWORK
+# -------------------------------
+networks:
+
+  # Create a private Docker network named eazybank
+  # All services will live inside this network
+  # and can talk to each other using service names
+  eazybank:
+    driver: "bridge"

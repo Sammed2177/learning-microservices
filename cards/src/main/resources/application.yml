@@ -19,7 +19,7 @@ spring:
 
   profiles:
     active:
-      "qa"
+      "prod"
 
   config:
     import: "configserver:http://localhost:8071/"
